@@ -1,5 +1,7 @@
 # Antigrative Memory
 
+**[English](./README.md)** | **简体中文**
+
 专为 **Google Antigravity**（桌面版、IDE、CLI）打造的零依赖**纯项目级记忆**原生插件。所有记忆严格收敛在 `<项目目录>/.ai-memory/` 内，不写任何全局记忆，不与你的全局 `AGENTS.md` 冲突。
 
 - **开箱即用、零越界**：纯 Node.js（ESM）编写，零第三方依赖、无需后台常驻服务、无需开端口或额外 API Key，绝不修改项目工作区之外的任何文件。
@@ -36,3 +38,10 @@ agy plugin install https://github.com/floveey/antigrative-memory
 - `topics/<slug>.md`：按模块维护的决策依据、踩坑点与文件路径指针（原位更新）
 - `archive/YYYY-MM.md`：按月归档的简短里程碑流水
 - `.checkpoint.json` / `.state.json` / `.backup/latest/`：防中断检查点、会话轨迹索引与 `/dream` 整理前快照
+
+## 开发与测试
+
+```bash
+npm test
+agy plugin validate --strict .
+```

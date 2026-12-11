@@ -1,5 +1,7 @@
 # Antigrative Memory
 
+**English** | **[简体中文](./README.zh-CN.md)**
+
 Zero-dependency **project-level memory** plugin built natively for **Google Antigravity** (Desktop App, IDE, and CLI). Strictly workspace-contained inside `<project>/.ai-memory/` — never writes global state outside your workspace and never conflicts with your global `AGENTS.md`.
 
 - **Zero dependencies & workspace-contained**: Pure Node.js (ESM), no background daemon, no open ports, no external API keys, and zero writes outside `<project>/.ai-memory/`.
