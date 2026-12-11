@@ -1,0 +1,14 @@
+{
+  "name": "antigrative-memory",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency local project memory plugin for Google Antigravity with staleness checks and /dream consolidation.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/plugin.test.mjs"
+  }
+}

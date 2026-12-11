@@ -1,0 +1,27 @@
+{
+  "antigrative-memory": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./scripts/session-start.mjs"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": ".*(write|edit|replace|patch|create|modify|save|delete|remove).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/checkpoint.mjs"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./scripts/session-stop.mjs"
+      }
+    ]
+  }
+}

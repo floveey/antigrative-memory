@@ -1,0 +1,14 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "antigrative-memory",
+  "displayName": "Antigrative Memory",
+  "version": "0.2.0",
+  "author": "floveey",
+  "repository": "https://github.com/floveey/antigrative-memory",
+  "description": "Zero-dependency local project memory (.ai-memory/) for Google Antigravity with staleness path checks, transcript pre-washing, and background /dream consolidation. Keeps formal deliverables strictly separated from memory notes.",
+  "suggestedPrompts": [
+    "/save-memory",
+    "/dream",
+    "/audit-memory"
+  ]
+}
