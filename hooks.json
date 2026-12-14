@@ -3,7 +3,8 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "node ./scripts/session-start.mjs"
+        "command": "node ./scripts/session-start.mjs",
+        "timeout": 5
       }
     ],
     "PostToolUse": [
@@ -12,7 +13,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ./scripts/checkpoint.mjs"
+            "command": "node ./scripts/checkpoint.mjs",
+            "timeout": 5
           }
         ]
       }
@@ -20,7 +22,8 @@
     "Stop": [
       {
         "type": "command",
-        "command": "node ./scripts/session-stop.mjs"
+        "command": "node ./scripts/session-stop.mjs",
+        "timeout": 5
       }
     ]
   }

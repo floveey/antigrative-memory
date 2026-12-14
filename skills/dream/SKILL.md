@@ -1,6 +1,6 @@
 ---
 name: dream
-description: Periodically consolidate project memory (.ai-memory/) asynchronously in a lightweight background flash subagent: snapshots current memory for rollback, harvests missed decisions from pre-washed session transcripts, verifies stale file references against disk, resolves conflicts, and compacts INDEX.md.
+description: 后台异步定期整理项目记忆（/dream）：先打回滚快照，再 0-Token 预洗近期会话日志，派轻量 flash 子 Agent 补捞遗漏决策、核对过期文件路径、消除冲突并压缩 INDEX.md。
 ---
 
 # Dream: Background Project Memory Consolidation

@@ -1,6 +1,6 @@
 ---
 name: save-memory
-description: Summarize the current session's progress, modified formal files, durable decisions, and next steps into .ai-memory/ using absolute dates and file path pointers without duplicating formal prose.
+description: 保存当前会话进度到项目 .ai-memory/：更新交接单 HANDOFF.md、月度归档及专题笔记，只记绝对日期、决策理由与文件路径指针，不抄正式正文。
 ---
 
 # Save Session Memory

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -137,11 +138,58 @@ export function truncateByLinesAndBytes(text, maxLines = 200, maxBytes = 25 * 10
   };
 }
 
+const WINDOWS_TRANSIENT_RENAME_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
+const RENAME_RETRY_DELAYS_MS = [10, 20, 40, 80];
+const SLEEP_BUFFER = typeof SharedArrayBuffer === "function" ? new Int32Array(new SharedArrayBuffer(4)) : null;
+
+function sleepSyncMs(ms) {
+  if (SLEEP_BUFFER && typeof Atomics?.wait === "function") {
+    try {
+      Atomics.wait(SLEEP_BUFFER, 0, 0, ms);
+      return;
+    } catch {
+      // Fallback to bounded spin below
+    }
+  }
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    // Short bounded fallback spin
+  }
+}
+
+export function renameSyncWithRetry(srcPath, dstPath) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= RENAME_RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      fs.renameSync(srcPath, dstPath);
+      return;
+    } catch (err) {
+      lastErr = err;
+      const retryable = Boolean(err && WINDOWS_TRANSIENT_RENAME_CODES.has(err.code));
+      if (!retryable || attempt === RENAME_RETRY_DELAYS_MS.length) {
+        throw err;
+      }
+      sleepSyncMs(RENAME_RETRY_DELAYS_MS[attempt]);
+    }
+  }
+  if (lastErr) throw lastErr;
+}
+
 export function writeTextAtomic(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.tmp.${process.pid}.${Date.now()}`;
-  fs.writeFileSync(tmp, content, "utf8");
-  fs.renameSync(tmp, filePath);
+  const unique = `${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}`;
+  const tmp = `${filePath}.tmp.${unique}`;
+  try {
+    fs.writeFileSync(tmp, content, "utf8");
+    renameSyncWithRetry(tmp, filePath);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    } catch {
+      // Preserve original error
+    }
+    throw err;
+  }
 }
 
 export function listMarkdownFiles(rootDir) {
@@ -183,26 +231,73 @@ export function listMarkdownFiles(rootDir) {
   return results;
 }
 
+const EN_STOPWORDS = new Set([
+  "a", "an", "the", "and", "or", "but", "if", "so", "as", "at", "by", "for", "from",
+  "in", "into", "of", "on", "to", "with", "about", "is", "am", "are", "was", "were",
+  "be", "been", "being", "do", "does", "did", "have", "has", "had", "will", "would",
+  "shall", "should", "can", "could", "may", "might", "not", "no", "it", "its", "this",
+  "that", "these", "those", "we", "our", "you", "your", "they", "their", "my", "me",
+  "what", "which", "who", "when", "where", "why", "how", "then", "than", "just", "also"
+]);
+
+const CJK_PARTICLE_SPLIT_RE = /[的了吗呢吧啊呀哦嘛啦哈嗯着过]+/;
+
+const ZH_STOP_BIGRAMS = new Set([
+  "这个", "那个", "一下", "什么", "怎么", "如何", "可以", "需要", "问题", "进行",
+  "使用", "已经", "我们", "你们", "他们", "没有", "不是", "就是", "应该", "相关"
+]);
+
 export function tokenize(query) {
   const lower = String(query || "").toLowerCase();
-  const tokens = new Set();
-  // Latin / numeric tokens
+  const filtered = new Set();
+  const raw = new Set();
+
+  // Latin / numeric / path tokens, plus split sub-parts for hyphen/underscore identifiers
   for (const m of lower.matchAll(/[a-z0-9_./-]{2,}/g)) {
-    tokens.add(m[0]);
-  }
-  // CJK unigrams and bigrams
-  const cjkRuns = lower.match(/[\u4e00-\u9fff]+/g) || [];
-  for (const run of cjkRuns) {
-    if (run.length === 1) {
-      tokens.add(run);
-    } else {
-      for (let i = 0; i < run.length - 1; i++) {
-        tokens.add(run.slice(i, i + 2));
+    const whole = m[0];
+    raw.add(whole);
+    if (!EN_STOPWORDS.has(whole)) {
+      filtered.add(whole);
+    }
+    if (whole.includes("-") || whole.includes("_")) {
+      for (const part of whole.split(/[-_]+/)) {
+        if (part.length >= 2) {
+          raw.add(part);
+          if (!EN_STOPWORDS.has(part)) {
+            filtered.add(part);
+          }
+        }
       }
-      if (run.length <= 6) tokens.add(run);
     }
   }
-  return Array.from(tokens);
+
+  // Split CJK runs on common particles before extracting bigrams
+  const cjkRuns = lower.match(/[\u4e00-\u9fff]+/g) || [];
+  for (const run of cjkRuns) {
+    const segments = run.split(CJK_PARTICLE_SPLIT_RE).filter(Boolean);
+    for (const seg of segments) {
+      if (seg.length === 1) {
+        raw.add(seg);
+        filtered.add(seg);
+      } else {
+        for (let i = 0; i < seg.length - 1; i++) {
+          const bg = seg.slice(i, i + 2);
+          raw.add(bg);
+          if (!ZH_STOP_BIGRAMS.has(bg)) {
+            filtered.add(bg);
+          }
+        }
+        if (seg.length <= 6) {
+          raw.add(seg);
+          if (!ZH_STOP_BIGRAMS.has(seg)) {
+            filtered.add(seg);
+          }
+        }
+      }
+    }
+  }
+
+  return Array.from(filtered.size > 0 ? filtered : raw);
 }
 
 function getCategoryWeight(relativePath) {

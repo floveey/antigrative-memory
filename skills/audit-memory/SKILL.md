@@ -1,6 +1,6 @@
 ---
 name: audit-memory
-description: Audit .ai-memory/ notes against actual formal workspace files using deterministic path/staleness checks to remove stale entries and stop memory drift.
+description: 审计清理项目记忆（/audit-memory）：通过确定性路径/过期体检对照工作区真实文件，删除失效条目、替换相对时间并防止记忆漂移。
 ---
 
 # Audit Project Memory

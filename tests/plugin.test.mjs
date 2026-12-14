@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   redactSecrets,
+  tokenize,
   searchInDir,
   writeTextAtomic,
   inspectMemoryHealth,
@@ -24,17 +25,22 @@ test("plugin manifests, skills, and JSON configs are valid (project-only)", () =
   assert.ok(!/^(Antigravity|Gemini|Claude|Cursor)/i.test(plugin.displayName));
   assert.ok(!/(Plugin|MCP)$/i.test(plugin.displayName));
   assert.equal(plugin.version, pkg.version);
+  assert.equal(typeof plugin.homepage, "string");
+  assert.ok(plugin.homepage.startsWith("https://"));
   assert.ok(!plugin.suggestedPrompts.includes("/global-memory"));
   assert.ok(plugin.suggestedPrompts.includes("/dream"));
 
   const hooks = JSON.parse(fs.readFileSync(path.join(ROOT, "hooks.json"), "utf8"));
   assert.ok(hooks["antigrative-memory"].SessionStart.length > 0);
+  assert.equal(hooks["antigrative-memory"].SessionStart[0].timeout, 5);
   assert.ok(hooks["antigrative-memory"].Stop.length > 0);
+  assert.equal(hooks["antigrative-memory"].Stop[0].timeout, 5);
   const postToolUse = hooks["antigrative-memory"].PostToolUse;
   assert.ok(postToolUse.length > 0);
   assert.equal(typeof postToolUse[0].matcher, "string");
   assert.ok(Array.isArray(postToolUse[0].hooks) && postToolUse[0].hooks.length > 0);
   assert.equal(postToolUse[0].hooks[0].type, "command");
+  assert.equal(postToolUse[0].hooks[0].timeout, 5);
 
   const mcp = JSON.parse(fs.readFileSync(path.join(ROOT, "mcp_config.json"), "utf8"));
   assert.ok(mcp.mcpServers["antigrative-memory"]);
@@ -70,6 +76,33 @@ test("search prioritizes topics over archives and newer notes over older notes",
   assert.equal(hits.length, 2);
   assert.equal(hits[0].path, "topics/auth.md");
   assert.ok(hits[0].score > hits[1].score);
+
+  // Tokenizer strips EN/ZH stopwords, splits compound identifiers, and splits CJK particles
+  const enTokens = tokenize("How to fix the session-start user_id bug?");
+  assert.ok(enTokens.includes("session-start"));
+  assert.ok(enTokens.includes("session"));
+  assert.ok(enTokens.includes("start"));
+  assert.ok(enTokens.includes("user_id"));
+  assert.ok(enTokens.includes("user"));
+  assert.ok(!enTokens.includes("the"));
+  assert.ok(!enTokens.includes("how"));
+
+  const zhTokens = tokenize("如何修复一下这个配置的问题");
+  assert.ok(zhTokens.includes("修复"));
+  assert.ok(zhTokens.includes("配置"));
+  assert.ok(!zhTokens.includes("如何"));
+  assert.ok(!zhTokens.includes("这个"));
+  assert.ok(!zhTokens.includes("一下"));
+  assert.ok(!zhTokens.includes("问题"));
+  assert.ok(!zhTokens.includes("的问"));
+
+  // Fallback keeps raw tokens when a query consists solely of stopwords
+  assert.deepEqual(tokenize("the"), ["the"]);
+
+  // writeTextAtomic replaces content cleanly without leaving .tmp files behind
+  writeTextAtomic(topicPath, "# Auth\nUpdated content.\n");
+  const topicDirEntries = fs.readdirSync(path.dirname(topicPath));
+  assert.equal(topicDirEntries.some((f) => f.includes(".tmp.")), false);
 
   fs.rmSync(tmp, { recursive: true, force: true });
 });
@@ -157,8 +190,38 @@ test("hooks track sessions, detect stale/missing topic refs, and stay strictly p
     encoding: "utf8"
   });
   assert.equal(subStopRes.status, 0);
+  // Stop hook ignores continuation handoffs and non-NO_TOOL_CALL terminations
+  const contStopRes = spawnSync("node", [path.join(ROOT, "scripts/session-stop.mjs")], {
+    input: JSON.stringify({
+      workspacePaths: [projectDir],
+      conversationId: "conv-cont-skip",
+      rootConversationId: "conv-cont-skip",
+      continuationActive: true,
+      terminationReason: "NO_TOOL_CALL",
+      transcriptPath: fakeTranscript
+    }),
+    encoding: "utf8"
+  });
+  assert.equal(contStopRes.status, 0);
+
+  const errStopRes = spawnSync("node", [path.join(ROOT, "scripts/session-stop.mjs")], {
+    input: JSON.stringify({
+      workspacePaths: [projectDir],
+      conversationId: "conv-err-skip",
+      rootConversationId: "conv-err-skip",
+      continuationActive: false,
+      terminationReason: "ERROR",
+      transcriptPath: fakeTranscript
+    }),
+    encoding: "utf8"
+  });
+  assert.equal(errStopRes.status, 0);
+
   const savedState = JSON.parse(fs.readFileSync(path.join(projectDir, ".ai-memory", ".state.json"), "utf8"));
   assert.ok(!savedState.sessions.some((s) => s.id === "subagent-dream-99"));
+  assert.ok(!savedState.sessions.some((s) => s.id === "conv-cont-skip"));
+  assert.ok(!savedState.sessions.some((s) => s.id === "conv-err-skip"));
+  assert.ok(savedState.sessions.some((s) => s.id === "conv-2"));
 
   // Subagent SessionStart must NOT receive maintenance alert
   const subStartRes = spawnSync("node", [path.join(ROOT, "scripts/session-start.mjs")], {

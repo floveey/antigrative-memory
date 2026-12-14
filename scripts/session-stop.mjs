@@ -17,6 +17,14 @@ async function main() {
     const raw = await readStdin();
     if (raw.trim()) {
       const evt = JSON.parse(raw);
+      // Skip continuation handoffs and abnormal terminations when host provides these fields
+      if (evt.continuationActive === true) {
+        return;
+      }
+      const reason = typeof evt.terminationReason === "string" ? evt.terminationReason.trim() : "";
+      if (reason && reason !== "NO_TOOL_CALL") {
+        return;
+      }
       const projectDir = extractProjectDirFromEvent(evt);
       if (projectDir) {
         recordSessionTranscript(projectDir, evt, { onlyIfMemoryExists: true });

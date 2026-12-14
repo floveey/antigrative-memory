@@ -4,8 +4,18 @@
   "displayName": "Antigrative Memory",
   "version": "0.2.0",
   "author": "floveey",
+  "homepage": "https://github.com/floveey/antigrative-memory",
   "repository": "https://github.com/floveey/antigrative-memory",
-  "description": "Zero-dependency local project memory (.ai-memory/) for Google Antigravity with staleness path checks, transcript pre-washing, and background /dream consolidation. Keeps formal deliverables strictly separated from memory notes.",
+  "license": "MIT",
+  "logo": "assets/logo.svg",
+  "description": "面向 Google Antigravity 的零依赖纯项目级记忆插件（严格保存在 .ai-memory/）：支持文件路径过期自检、会话日志预洗与 /dream 后台整理，正式交付物与记忆笔记严格隔离。",
+  "keywords": [
+    "memory",
+    "project-memory",
+    "handoff",
+    "context",
+    "dream"
+  ],
   "suggestedPrompts": [
     "/save-memory",
     "/dream",
